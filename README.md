@@ -84,6 +84,12 @@ $ uvx sphinx-lint library/turtle.po
 No problems found.
 ```
 
+### Sprawdzanie pisowni
+
+Workflow [spellcheck](.github/workflows/spellcheck.yml) publikuje `spellcheck.json`
+w artefakcie `spellcheck-pl`.
+Format raportu i opcje sprawdzania opisuje [dokumentacja pospell](https://git.afpy.org/maciek/pospell/src/branch/feat/json-reports/README.md).
+
 ### Jak obejrzeć najnowszy build dokumentacji?
 
 Pobierz ostatnią zbudowaną dokumentację z listy artefaktów w ostatniej GitHub Action (zakładka Actions).

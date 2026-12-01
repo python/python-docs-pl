@@ -84,6 +84,13 @@ $ uvx sphinx-lint library/turtle.po
 No problems found.
 ```
 
+### Spellchecking
+
+The [spellcheck workflow](.github/workflows/spellcheck.yml) publishes
+`spellcheck.json` in the `spellcheck-pl` artifact.
+See the [pospell documentation](https://git.afpy.org/maciek/pospell/src/branch/feat/json-reports/README.md)
+for the report format and checking options.
+
 ### How do I see the latest build of the documentation?
 
 Download the latest build from the list of artefacts in the latest GitHub Action (Actions Tab).
