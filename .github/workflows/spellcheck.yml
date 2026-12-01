@@ -45,7 +45,6 @@ jobs:
         with:
           path: spellcheck-tools
           sparse-checkout: |
-            /spellcheck_report.py
             /manage_translation.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -119,41 +118,30 @@ jobs:
             # CPython 3.10 and 3.11 do not have a dedicated gettext target.
             make build BUILDER=gettext SPHINXOPTS="-D gettext_additional_targets=index -D gettext_compact=0"
           fi
-      - name: Select current catalogs and record original checksums
-        run: >
-          python "$GITHUB_WORKSPACE/spellcheck-tools/spellcheck_report.py" snapshot
-          --translations locales/pl/LC_MESSAGES --cpython . --pot-dir build/gettext
-          --output "$RUNNER_TEMP/spellcheck-source.json"
-      - name: Update temporary PO files
-        # Drop obsolete entries so removed literal blocks are not spellchecked.
-        run: >
-          "$RUNNER_TEMP/spellcheck-venv/bin/sphinx-intl" update -p build/gettext -d locales
-          -l pl
-          --no-obsolete
+      - name: Prepare temporary PO files without literal blocks
+        run: |
+          # Only catalogs with a current POT have had literal blocks excluded.
+          while IFS= read -r -d '' po; do
+            resource=${po#locales/pl/LC_MESSAGES/}
+            if [ ! -f "build/gettext/${resource%.po}.pot" ]; then
+              rm "$po"
+            fi
+          done < <(find locales/pl/LC_MESSAGES -name '*.po' -type f -print0)
+          "$RUNNER_TEMP/spellcheck-venv/bin/sphinx-intl" update \
+            -p build/gettext -d locales -l pl --no-obsolete
       - name: Check Polish spelling
         id: spelling
         env:
           DICPATH: ${{ runner.temp }}/hunspell-utf8
-        run: >
-          "$RUNNER_TEMP/spellcheck-venv/bin/pospell" --language pl_PL,pl_SJP
-          --personal-dict "$RUNNER_TEMP/hunspell-glossary.dic"
-          --glob 'locales/pl/LC_MESSAGES/**/*.po'
-          --report "$RUNNER_TEMP/pospell.json"
-          --report-root locales/pl/LC_MESSAGES
-      - name: Prepare spelling report
-        id: report
-        if: ${{ !cancelled() && (steps.spelling.outcome == 'success' || steps.spelling.outcome == 'failure') }}
-        env:
-          DOCS_VERSION: ${{ inputs.version || github.base_ref || github.ref_name }}
-        run: >
-          python "$GITHUB_WORKSPACE/spellcheck-tools/spellcheck_report.py" prepare
-          --input "$RUNNER_TEMP/pospell.json"
-          --snapshot "$RUNNER_TEMP/spellcheck-source.json"
-          --docs-version "$DOCS_VERSION"
-          --output "$RUNNER_TEMP/spellcheck.json"
+        run: |
+          "$RUNNER_TEMP/spellcheck-venv/bin/pospell" --language pl_PL,pl_SJP \
+            --personal-dict "$RUNNER_TEMP/hunspell-glossary.dic" \
+            --glob 'locales/pl/LC_MESSAGES/**/*.po' \
+            --report-root locales/pl/LC_MESSAGES \
+            --report "$RUNNER_TEMP/spellcheck.json"
       - name: Upload spelling report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        if: ${{ !cancelled() && steps.report.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.spelling.outcome == 'success' || steps.spelling.outcome == 'failure') }}
         with:
           name: spellcheck-pl
           path: ${{ runner.temp }}/spellcheck.json
