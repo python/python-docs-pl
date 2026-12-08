@@ -86,10 +86,8 @@ No problems found.
 
 ### Spellchecking
 
-The [spellcheck workflow](.github/workflows/spellcheck.yml) publishes
-`spellcheck.json` in the `spellcheck-pl` artifact.
-See the [pospell documentation](https://git.afpy.org/maciek/pospell/src/branch/feat/json-reports/README.md)
-for the report format and checking options.
+The [spellcheck workflow](.github/workflows/spellcheck.yml) runs pospell directly
+on the PO files in this repository. Findings are available in the GitHub Actions job log.
 
 ### How do I see the latest build of the documentation?
 

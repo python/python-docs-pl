@@ -86,9 +86,8 @@ No problems found.
 
 ### Sprawdzanie pisowni
 
-Workflow [spellcheck](.github/workflows/spellcheck.yml) publikuje `spellcheck.json`
-w artefakcie `spellcheck-pl`.
-Format raportu i opcje sprawdzania opisuje [dokumentacja pospell](https://git.afpy.org/maciek/pospell/src/branch/feat/json-reports/README.md).
+Workflow [spellcheck](.github/workflows/spellcheck.yml) uruchamia pospell bezpośrednio
+na plikach PO w repozytorium. Wyniki są dostępne w logu joba GitHub Actions.
 
 ### Jak obejrzeć najnowszy build dokumentacji?
 
