@@ -27,18 +27,17 @@ permissions:
 
 jobs:
   pospell:
-    # Fork PRs cannot access TX_TOKEN; forks can run manually with their own secret.
+    # Keep the entire check out of fork pull requests.
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
+    # Fedora's hunspell-pl package uses the SJP dictionary.
+    container: fedora:45
     continue-on-error: ${{ inputs.advisory || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     timeout-minutes: 15
     defaults:
       run:
         working-directory: cpython/Doc
     steps:
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
-        with:
-          python-version: 3
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d  # v10.0.1
       - name: Check out workflow tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -63,17 +62,14 @@ jobs:
           persist-credentials: false
       - name: Install dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y curl hunspell hunspell-pl unzip
+          dnf install -y curl gettext git glibc-gconv-extra hunspell hunspell-pl make python3 unzip
           make venv
-          # Pospell needs newer Docutils than the Sphinx used by older branches.
+          # Keep Pospell's Docutils separate from Sphinx on older CPython branches.
           uv venv "$RUNNER_TEMP/spellcheck-venv"
-          # Pospell PR 24 provides --report; switch to a release when available.
           uv pip install --python "$RUNNER_TEMP/spellcheck-venv/bin/python" \
-            sphinx-intl transifex-python six \
-            'pospell @ git+https://git.afpy.org/maciek/pospell.git@feat/json-reports'
+            sphinx-intl transifex-python six pospell
       - name: Prepare UTF-8 Polish dictionary
-        # The packaged dictionary uses ISO-8859-2, which cannot represent all prose.
+        # Fedora's hunspell-pl dictionary is based on SJP and uses ISO-8859-2.
         run: |
           mkdir -p "$RUNNER_TEMP/hunspell-utf8"
           dictionary_encoding=$(sed -n 's/^SET //p' /usr/share/hunspell/pl_PL.aff)
@@ -82,26 +78,6 @@ jobs:
           sed -i 's/^SET .*/SET UTF-8/' "$RUNNER_TEMP/hunspell-utf8/pl_PL.aff"
           iconv -f "$dictionary_encoding" -t UTF-8 /usr/share/hunspell/pl_PL.dic \
             > "$RUNNER_TEMP/hunspell-utf8/pl_PL.dic"
-      - name: Download SJP Polish dictionary
-        run: |
-          curl --fail --location --retry 3 \
-            https://sjp.pl/sl/ort/sjp-hunspell-pl-20261101.zip \
-            --output "$RUNNER_TEMP/sjp-hunspell.zip"
-          echo "a29b40d80a2501ba1ad84fa17f7d177e2ebe313082f74f837a77b3135c05340c  $RUNNER_TEMP/sjp-hunspell.zip" \
-            | sha256sum --check --strict
-          # SJP wraps the dictionary files in a second ZIP archive.
-          unzip -p "$RUNNER_TEMP/sjp-hunspell.zip" pl_PL.zip \
-            > "$RUNNER_TEMP/sjp-pl_PL.zip"
-          unzip -p "$RUNNER_TEMP/sjp-pl_PL.zip" pl_PL.aff \
-            > "$RUNNER_TEMP/sjp-pl_PL.aff"
-          unzip -p "$RUNNER_TEMP/sjp-pl_PL.zip" pl_PL.dic \
-            > "$RUNNER_TEMP/sjp-pl_PL.dic"
-          dictionary_encoding=$(sed -n 's/^SET //p' "$RUNNER_TEMP/sjp-pl_PL.aff")
-          iconv -f "$dictionary_encoding" -t UTF-8 "$RUNNER_TEMP/sjp-pl_PL.aff" \
-            > "$RUNNER_TEMP/hunspell-utf8/pl_SJP.aff"
-          sed -i 's/^SET .*/SET UTF-8/' "$RUNNER_TEMP/hunspell-utf8/pl_SJP.aff"
-          iconv -f "$dictionary_encoding" -t UTF-8 "$RUNNER_TEMP/sjp-pl_PL.dic" \
-            > "$RUNNER_TEMP/hunspell-utf8/pl_SJP.dic"
       - name: Download Polish terminology glossary
         working-directory: spellcheck-tools
         env:
@@ -130,20 +106,9 @@ jobs:
           "$RUNNER_TEMP/spellcheck-venv/bin/sphinx-intl" update \
             -p build/gettext -d locales -l pl --no-obsolete
       - name: Check Polish spelling
-        id: spelling
         env:
           DICPATH: ${{ runner.temp }}/hunspell-utf8
-        run: |
-          "$RUNNER_TEMP/spellcheck-venv/bin/pospell" --language pl_PL,pl_SJP \
+        run: |-
+          "$RUNNER_TEMP/spellcheck-venv/bin/pospell" --language pl_PL \
             --personal-dict "$RUNNER_TEMP/hunspell-glossary.dic" \
-            --glob 'locales/pl/LC_MESSAGES/**/*.po' \
-            --report-root locales/pl/LC_MESSAGES \
-            --report "$RUNNER_TEMP/spellcheck.json"
-      - name: Upload spelling report
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
-        if: ${{ !cancelled() && (steps.spelling.outcome == 'success' || steps.spelling.outcome == 'failure') }}
-        with:
-          name: spellcheck-pl
-          path: ${{ runner.temp }}/spellcheck.json
-          if-no-files-found: error
-      # PO updates exist only in this disposable checkout; nothing is committed.
+            --glob 'locales/pl/LC_MESSAGES/**/*.po'
