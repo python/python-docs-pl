@@ -62,7 +62,7 @@ jobs:
           persist-credentials: false
       - name: Install dependencies
         run: |
-          dnf install -y curl gettext git hunspell hunspell-pl make python3 unzip
+          dnf install -y curl gettext git glibc-gconv-extra hunspell hunspell-pl make python3 unzip
           make venv
           # Keep Pospell's Docutils separate from Sphinx on older CPython branches.
           uv venv "$RUNNER_TEMP/spellcheck-venv"
