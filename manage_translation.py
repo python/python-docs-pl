@@ -9,11 +9,12 @@
 #
 # * fetch: fetch translations from transifex.com and strip source lines from the
 #          files.
-# * recreate_tx_config: recreate configuration for all resources.
-# * warn_about_files_to_delete: lists files that are not available upstream
+# * recreate_tx_config: recreates the Transifex client config.
+# * prune_removed_resources: removes tracked PO files for removed resources.
 # * generate_commit_msg: generates commit message with co-authors
 # * fetch_glossary: download Polish terminology as a Hunspell personal dictionary
 
+import configparser
 import csv
 import io
 import os
@@ -127,24 +128,93 @@ def recreate_tx_config():
                 with open('.tx/config', 'r') as file:
                     contents = file.read()
         contents = contents.replace('./<lang>/LC_MESSAGES/', '')
+        # Do not replace the current config with an empty or malformed one.
+        _get_resource_files(contents)
         with open('.tx/config', 'w') as file:
             file.write(contents)
-    warn_about_files_to_delete()
 
 
-def warn_about_files_to_delete():
-    files = list(_get_files_to_delete())
-    if not files:
-        return
-    warn(f'Found {len(files)} file(s) to delete: {", ".join(files)}.')
+def _get_resource_files(config_contents: str) -> set[Path]:
+    config = configparser.ConfigParser(interpolation=None)
+    config.read_string(config_contents)
+    resource_prefix = f'o:python-doc:p:{PROJECT_SLUG}:r:'
+    sections = [
+        section for section in config.sections() if section.startswith(resource_prefix)
+    ]
+    if not sections:
+        raise ValueError(
+            'Generated Transifex config has no Python documentation resources.'
+        )
+
+    files = set()
+    for section in sections:
+        file_filter = config.get(section, 'file_filter', fallback='')
+        path = Path(file_filter)
+        if (
+            not file_filter
+            or path.is_absolute()
+            or '..' in path.parts
+            or path.suffix != '.po'
+            or any(char in file_filter for char in '*?[]<>')
+        ):
+            raise ValueError(
+                f'Invalid PO file_filter in generated Transifex config: {file_filter!r}'
+            )
+        files.add(path)
+    return files
 
 
 def _get_files_to_delete():
     with open('.tx/config') as config_file:
-        config = config_file.read()
-    for file in Path().rglob('*.po'):
-        if os.fsdecode(file) not in config:
-            yield os.fsdecode(file)
+        resource_files = _get_resource_files(config_file.read())
+
+    result = run(
+        ['git', 'ls-files', '-z', '--', '*.po'],
+        capture_output=True,
+        check=True,
+    )
+    for filename in result.stdout.split(b'\0'):
+        if not filename:
+            continue
+        path = Path(os.fsdecode(filename))
+        if path not in resource_files:
+            yield path
+
+
+def prune_removed_resources():
+    """Remove tracked PO files whose resources are absent from .tx/config."""
+    files = list(_get_files_to_delete())
+    if not files:
+        return
+    removable = []
+    modified = []
+    for file in files:
+        result = run(
+            ['git', 'diff', '--quiet', 'HEAD', '--', os.fspath(file)],
+            check=False,
+        )
+        if result.returncode == 0:
+            removable.append(file)
+        elif result.returncode == 1:
+            modified.append(file)
+        else:
+            raise CalledProcessError(result.returncode, result.args)
+    if modified:
+        warn(
+            'Keeping obsolete PO file(s) with local changes: '
+            f'{", ".join(map(str, modified))}.'
+        )
+    if removable:
+        print(f'Removing {len(removable)} obsolete tracked PO file(s):')
+        for file in removable:
+            print(f'  {file}')
+            file.unlink()
+
+
+def warn_about_files_to_delete():
+    files = list(_get_files_to_delete())
+    if files:
+        warn(f'Found {len(files)} file(s) to delete: {", ".join(map(str, files))}.')
 
 
 def _clone_cpython_repo(version: str):
@@ -284,6 +354,7 @@ if __name__ == '__main__':
     RUNNABLE_SCRIPTS = (
         'fetch',
         'recreate_tx_config',
+        'prune_removed_resources',
         'warn_about_files_to_delete',
         'generate_commit_msg',
         'fetch_glossary',
