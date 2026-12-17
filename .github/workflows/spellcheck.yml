@@ -94,15 +94,8 @@ jobs:
             # CPython 3.10 and 3.11 do not have a dedicated gettext target.
             make build BUILDER=gettext SPHINXOPTS="-D gettext_additional_targets=index -D gettext_compact=0"
           fi
-      - name: Prepare temporary PO files without literal blocks
+      - name: Update temporary PO files without literal blocks
         run: |
-          # Only catalogs with a current POT have had literal blocks excluded.
-          while IFS= read -r -d '' po; do
-            resource=${po#locales/pl/LC_MESSAGES/}
-            if [ ! -f "build/gettext/${resource%.po}.pot" ]; then
-              rm "$po"
-            fi
-          done < <(find locales/pl/LC_MESSAGES -name '*.po' -type f -print0)
           "$RUNNER_TEMP/spellcheck-venv/bin/sphinx-intl" update \
             -p build/gettext -d locales -l pl --no-obsolete
       - name: Check Polish spelling
