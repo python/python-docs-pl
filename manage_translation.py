@@ -211,12 +211,6 @@ def prune_removed_resources():
             file.unlink()
 
 
-def warn_about_files_to_delete():
-    files = list(_get_files_to_delete())
-    if files:
-        warn(f'Found {len(files)} file(s) to delete: {", ".join(map(str, files))}.')
-
-
 def _clone_cpython_repo(version: str):
     _call(
         f'git clone -b {version} --single-branch https://github.com/python/cpython.git --depth 1'
@@ -355,7 +349,6 @@ if __name__ == '__main__':
         'fetch',
         'recreate_tx_config',
         'prune_removed_resources',
-        'warn_about_files_to_delete',
         'generate_commit_msg',
         'fetch_glossary',
     )
