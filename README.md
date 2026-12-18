@@ -130,6 +130,7 @@ Wyrażasz akceptację tej umowy, przesyłając swoją pracę do włączenia do d
 ### Aktualizacje w repozytorium
 
 * `./manage_translation.py recreate_tx_config`
+* `./manage_translation.py prune_removed_resources`
 * `./manage_translation.py fetch`
 * `cog -rP README.md`
 

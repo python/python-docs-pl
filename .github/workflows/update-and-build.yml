@@ -40,6 +40,13 @@ jobs:
         run: ./manage_translation.py recreate_tx_config
         env:
           TX_TOKEN: ${{ secrets.TX_TOKEN }}
+      - name: Prune removed translation resources
+        run: |
+          if grep -q "'prune_removed_resources'," manage_translation.py; then
+            ./manage_translation.py prune_removed_resources
+          else
+            echo "Skipping resource pruning; this release branch does not support it."
+          fi
       - name: Fetch translations
         run: ./manage_translation.py fetch
         env:

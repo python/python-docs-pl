@@ -125,6 +125,7 @@ You signify your acceptance of this agreement by submitting your work for inclus
 ### Repository updates
 
 * `./manage_translation.py recreate_tx_config`
+* `./manage_translation.py prune_removed_resources`
 * `./manage_translation.py fetch`
 * `cog -rP README.en.md`
 
